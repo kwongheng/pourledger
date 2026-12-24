@@ -1,8 +1,8 @@
 # PourLedger
 
-Version 0.2: bean library, bags, photos, equipment, pour structures and brew logging. Google Drive sync is not built yet.
+Version 0.4: fills in bean details from bag photos (on the device), plus home screen, brew logging, bean library, and backup and sync through a file you choose (for example in Google Drive).
 
-Until sync exists, your data lives only on the phone. Uninstalling the app deletes it.
+Set up backup on the Home screen. Without it, uninstalling the app deletes your data.
 
 ## Build with Android Studio
 1. Unzip, then File > Open and choose the PourLedger folder.

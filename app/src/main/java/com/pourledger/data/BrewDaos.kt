@@ -34,6 +34,9 @@ interface BrewDao {
     @Query("SELECT * FROM brew_pour WHERE brewId = :brewId AND deleted = 0 ORDER BY position")
     suspend fun pours(brewId: String): List<BrewPour>
 
+    @Query("SELECT * FROM brew WHERE deleted = 0 ORDER BY brewedAt DESC LIMIT 1")
+    suspend fun latest(): Brew?
+
     @Upsert suspend fun upsert(brew: Brew)
     @Upsert suspend fun upsertPours(pours: List<BrewPour>)
 

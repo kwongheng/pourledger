@@ -45,6 +45,8 @@ fun SetupScreen(dao: SetupDao, onStructure: (String) -> Unit) {
             Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SyncSection()
+
             Text("Pour structures", style = MaterialTheme.typography.titleMedium)
             structures.filter { !it.deleted }.forEach { s ->
                 ListItem(

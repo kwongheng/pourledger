@@ -49,18 +49,18 @@ private suspend fun importPhoto(context: Context, uri: Uri): String? = withConte
 }
 
 @Composable
-fun PhotoStrip(photos: List<Photo>, onAdd: (String) -> Unit, onDelete: (Photo) -> Unit) {
+fun PhotoStrip(photos: List<Photo>, onAdd: (List<String>) -> Unit, onDelete: (Photo) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cameraName by rememberSaveable { mutableStateOf<String?>(null) }
     var viewing by remember { mutableStateOf<Photo?>(null) }
 
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch { importPhoto(context, uri)?.let(onAdd) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) scope.launch { onAdd(uris.mapNotNull { importPhoto(context, it) }) }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val name = cameraName
-        if (taken && name != null) onAdd(name)
+        if (taken && name != null) onAdd(listOf(name))
     }
 
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
