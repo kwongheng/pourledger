@@ -4,5 +4,5 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "CoffeeLog"
+rootProject.name = "PourLedger"
 include(":app")

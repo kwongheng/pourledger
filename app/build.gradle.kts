@@ -6,15 +6,15 @@ plugins {
 }
 
 android {
-    namespace = "com.coffeelog"
+    namespace = "com.pourledger"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.coffeelog"
+        applicationId = "com.pourledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
     }
     // A fixed key, so that a new build installs over the old one and keeps your data.
     signingConfigs {
@@ -35,8 +35,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.room:room-ktx:2.7.2")
+    ksp("androidx.room:room-compiler:2.7.2")
     implementation("io.coil-kt:coil-compose:2.7.0")
 }
