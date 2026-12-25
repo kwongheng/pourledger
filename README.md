@@ -1,6 +1,6 @@
 # PourLedger
 
-Version 0.4: fills in bean details from bag photos (on the device), plus home screen, brew logging, bean library, and backup and sync through a file you choose (for example in Google Drive).
+Version 0.5: fills in bean details from bag photos (on the device, or with Gemini if you add a key in Setup), plus home screen, brew logging, bean library, and backup and sync through a file you choose (for example in Google Drive).
 
 Set up backup on the Home screen. Without it, uninstalling the app deletes your data.
 

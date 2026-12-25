@@ -46,6 +46,7 @@ fun SetupScreen(dao: SetupDao, onStructure: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SyncSection()
+            AiSection()
 
             Text("Pour structures", style = MaterialTheme.typography.titleMedium)
             structures.filter { !it.deleted }.forEach { s ->

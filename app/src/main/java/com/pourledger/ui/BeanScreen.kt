@@ -40,11 +40,14 @@ import com.pourledger.data.Bean
 import com.pourledger.data.BeanDao
 import com.pourledger.data.Photo
 import com.pourledger.data.now
+import com.pourledger.scan.BagInfo
 import com.pourledger.scan.BagText
+import com.pourledger.scan.Gemini
 import com.pourledger.scan.readText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,8 +86,20 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
         scanning = true
         scanMessage = "Reading the photos..."
         scope.launch {
-            val text = readText(context, names)
-            val found = BagText.parse(text, dao.roasters(), LocalDate.now())
+            var failure: String? = null
+            var fromAi: BagInfo? = null
+            if (Gemini.key(context).isNotEmpty()) {
+                try {
+                    fromAi = Gemini.read(context, names)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e.message
+                }
+            }
+            // The on-device reader is used when there is no key, or the AI request failed.
+            val text = if (fromAi == null) readText(context, names) else ""
+            val found = fromAi ?: BagText.parse(text, dao.roasters(), LocalDate.now())
             val filled = mutableListOf<String>()
             fun pick(label: String, old: String, new: String): String {
                 if (old.isNotBlank() || new.isBlank()) return old
@@ -106,10 +121,11 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
             if (!saved) roastDate = pick("roast date", roastDate, found.roastDate)
             scannedText = text.trim()
             scanMessage = when {
-                scannedText.isEmpty() -> "No text could be read. Try a closer, sharper photo."
-                filled.isEmpty() -> "Text was read, but no blank field could be filled from it."
+                fromAi == null && scannedText.isEmpty() -> "No text could be read. Try a closer, sharper photo."
+                filled.isEmpty() -> "The photos were read, but no blank field could be filled."
                 else -> "Filled in: ${filled.joinToString(", ")}. Please check before saving."
             }
+            failure?.let { scanMessage = "AI reading failed (${it}), so the on-phone reader was used. $scanMessage" }
             scanning = false
         }
     }
@@ -147,12 +163,12 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
                         pending.map { Photo(id = it, beanId = id, fileName = it) },
                         onAdd = { names ->
                             pending = ArrayList(pending + names)
-                            scan(pending)
+                            if (Gemini.key(context).isEmpty()) scan(pending)
                         },
                         onDelete = { photo -> pending = ArrayList(pending - photo.fileName) },
                     )
                 } else {
-                    PhotoStrip(photos.filter { it.bagId == null }, onAdd = { addPhotos(null, it); scan(it) }, onDelete = ::removePhoto)
+                    PhotoStrip(photos.filter { it.bagId == null }, onAdd = { addPhotos(null, it); if (Gemini.key(context).isEmpty()) scan(it) }, onDelete = ::removePhoto)
                 }
                 val available = if (saved) photos.map { it.fileName } else pending
                 if (available.isNotEmpty()) {

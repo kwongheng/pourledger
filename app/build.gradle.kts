@@ -11,10 +11,10 @@ android {
 
     defaultConfig {
         applicationId = "com.pourledger"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
     // A fixed key, so that a new build installs over the old one and keeps your data.
     signingConfigs {
