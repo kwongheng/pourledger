@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pourledger.data.*
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -27,6 +29,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onB
     var existing by remember { mutableStateOf<Brew?>(null) }
     var brewId by remember { mutableStateOf(id) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var brewedAt by remember { mutableStateOf(now()) }
 
     var bagId by remember { mutableStateOf<String?>(null) }
     var grinderId by remember { mutableStateOf<String?>(null) }
@@ -61,6 +64,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onB
         val b = dao.get(id)
         if (b != null) {
             existing = b
+            brewedAt = b.brewedAt
             bagId = b.bagId; applyRecipe(b)
             out = show(b.beverageOutG); time = clock(b.totalSeconds); tds = show(b.tdsPercent)
             acidity = b.acidity; sweetness = b.sweetness; bitterness = b.bitterness
@@ -93,7 +97,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onB
 
     fun save() {
         val brew = (existing ?: Brew(id = brewId, bagId = bagId!!, doseG = doseG!!)).copy(
-            bagId = bagId!!, grinderId = grinderId, grindSetting = grind, dripperId = dripperId,
+            brewedAt = brewedAt, bagId = bagId!!, grinderId = grinderId, grindSetting = grind, dripperId = dripperId,
             paperId = paperId, structureId = structureId, waterTempC = number(temp), doseG = doseG!!,
             waterInG = number(waterIn) ?: pourTotal.takeIf { it > 0 }, beverageOutG = outG,
             totalSeconds = seconds(time), tdsPercent = tdsValue, acidity = acidity, sweetness = sweetness,
@@ -129,6 +133,11 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onB
                 ) { Text("Use my last recipe") }
             }
             Section("Beans and gear") {
+            val brewed = Instant.ofEpochMilli(brewedAt).atZone(ZoneId.systemDefault())
+            DateField("Brew date", brewed.toLocalDate(), { picked ->
+                // Keeps the time of day, so brews on one day stay in order.
+                if (picked != null) brewedAt = brewed.with(picked).toInstant().toEpochMilli()
+            })
             Picker(
                 "Beans", bagId,
                 bags.filter { !it.gone || it.bagId == bagId }
@@ -187,6 +196,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onB
                 OutlinedButton(onClick = {
                     existing = null
                     brewId = newId()
+                    brewedAt = now()
                     out = ""; time = ""; tds = ""; acidity = null; sweetness = null
                     bitterness = ""; aroma = ""; notes = ""; rating = null
                 }) { Text("Brew this recipe again") }

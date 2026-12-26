@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
                     Triple("home", "Home", Icons.Filled.Home),
                     Triple("brews", "Brews", Icons.AutoMirrored.Filled.List),
                     Triple("beans", "Beans", Icons.Filled.Star),
+                    Triple("gear", "Gear", Icons.Filled.Build),
                     Triple("setup", "Setup", Icons.Filled.Settings),
                 )
 
@@ -89,8 +91,11 @@ class MainActivity : ComponentActivity() {
                         ) {
                             BrewScreen(brews, setup, it.arguments!!.getString("id")!!, it.arguments?.getString("from"), onBack = { nav.popBackStack() })
                         }
+                        composable("gear") {
+                            GearScreen(setup, onStructure = { nav.navigate("structure/$it") })
+                        }
                         composable("setup") {
-                            SetupScreen(setup, onStructure = { nav.navigate("structure/$it") })
+                            SetupScreen()
                         }
                         composable("structure/{id}") {
                             StructureScreen(setup, it.arguments!!.getString("id")!!, onBack = { nav.popBackStack() })

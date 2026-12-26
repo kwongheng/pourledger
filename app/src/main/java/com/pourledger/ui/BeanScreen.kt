@@ -1,6 +1,7 @@
 package com.pourledger.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,8 +13,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -21,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,11 +40,10 @@ import com.pourledger.data.Photo
 import com.pourledger.data.now
 import com.pourledger.scan.BagInfo
 import com.pourledger.scan.BagText
-import com.pourledger.scan.Gemini
+import com.pourledger.scan.AiReader
+import com.pourledger.scan.AiStore
 import com.pourledger.scan.readText
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
@@ -56,7 +53,6 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var bean by remember { mutableStateOf<Bean?>(null) }
     var saved by remember { mutableStateOf(false) }
-    var pickingDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
     val bags by remember(id) { dao.bags(id) }.collectAsState(emptyList())
     val photos by remember(id) { dao.photos(id) }.collectAsState(emptyList())
@@ -88,9 +84,10 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
         scope.launch {
             var failure: String? = null
             var fromAi: BagInfo? = null
-            if (Gemini.key(context).isNotEmpty()) {
+            val profile = AiStore.active(context)
+            if (profile != null) {
                 try {
-                    fromAi = Gemini.read(context, names)
+                    fromAi = AiReader.read(context, profile, names)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -163,12 +160,12 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
                         pending.map { Photo(id = it, beanId = id, fileName = it) },
                         onAdd = { names ->
                             pending = ArrayList(pending + names)
-                            if (Gemini.key(context).isEmpty()) scan(pending)
+                            if (AiStore.active(context) == null) scan(pending)
                         },
                         onDelete = { photo -> pending = ArrayList(pending - photo.fileName) },
                     )
                 } else {
-                    PhotoStrip(photos.filter { it.bagId == null }, onAdd = { addPhotos(null, it); if (Gemini.key(context).isEmpty()) scan(it) }, onDelete = ::removePhoto)
+                    PhotoStrip(photos.filter { it.bagId == null }, onAdd = { addPhotos(null, it); if (AiStore.active(context) == null) scan(it) }, onDelete = ::removePhoto)
                 }
                 val available = if (saved) photos.map { it.fileName } else pending
                 if (available.isNotEmpty()) {
@@ -190,20 +187,18 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
             field("Varietal", current.varietal, { bean = current.copy(varietal = it) })
             field("Process", current.process, { bean = current.copy(process = it) })
             field("Roaster's tasting notes", current.roasterNotes, { bean = current.copy(roasterNotes = it) }, lines = 3)
-            val dateOk = roastDate.isBlank() || runCatching { LocalDate.parse(roastDate.trim()) }.isSuccess
             if (!saved) {
-                field("Roast date (yyyy-mm-dd, optional)", roastDate, { roastDate = it })
-                if (!dateOk) Text("Write the date like 2026-12-24.")
+                DateField("Roast date", storedDate(roastDate), { roastDate = it?.toString().orEmpty() }, allowClear = true)
             }
             Button(
-                enabled = current.name.isNotBlank() && !scanning && (saved || dateOk),
+                enabled = current.name.isNotBlank() && !scanning,
                 onClick = {
                     scope.launch {
                         dao.save(current.copy(updatedAt = now()))
                         if (!saved) {
                             pending.forEach { dao.save(Photo(beanId = id, fileName = it)) }
                             pending = arrayListOf()
-                            if (roastDate.isNotBlank()) dao.save(Bag(beanId = id, roastDate = roastDate.trim()))
+                            if (roastDate.isNotBlank()) dao.save(Bag(beanId = id, roastDate = roastDate))
                             roastDate = ""
                         }
                         saved = true
@@ -222,35 +217,23 @@ fun BeanScreen(dao: BeanDao, id: String, onBack: () -> Unit) {
             bags.forEach { bag ->
                 key(bag.id) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Roasted ${bag.roastDate}", Modifier.weight(1f))
+                        Box(Modifier.weight(1f)) {
+                            DateField("Roasted", storedDate(bag.roastDate), { picked ->
+                                if (picked != null) scope.launch { dao.save(bag.copy(roastDate = picked.toString(), updatedAt = now())) }
+                            })
+                        }
                         TextButton(onClick = { confirmDelete = { dao.deleteBag(bag.id) } }) { Text("Delete bag") }
                     }
                     PhotoStrip(photos.filter { it.bagId == bag.id }, onAdd = { addPhotos(bag.id, it) }, onDelete = ::removePhoto)
                 }
             }
-            OutlinedButton(onClick = { pickingDate = true }) { Text("Add bag (pick roast date)") }
+            DateField("Add a bag, roasted", null, { picked ->
+                if (picked != null) scope.launch { dao.save(Bag(beanId = id, roastDate = picked.toString())) }
+            })
             }
 
             TextButton(onClick = { confirmDelete = { dao.deleteBean(id); onBack() } }) { Text("Delete bean") }
         }
-    }
-
-    if (pickingDate) {
-        val state = rememberDatePickerState()
-        DatePickerDialog(
-            onDismissRequest = { pickingDate = false },
-            confirmButton = {
-                TextButton(
-                    enabled = state.selectedDateMillis != null,
-                    onClick = {
-                        val date = Instant.ofEpochMilli(state.selectedDateMillis!!).atZone(ZoneOffset.UTC).toLocalDate()
-                        scope.launch { dao.save(Bag(beanId = id, roastDate = date.toString())) }
-                        pickingDate = false
-                    },
-                ) { Text("Add") }
-            },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
     }
 
     confirmDelete?.let { action ->
