@@ -11,14 +11,15 @@ android {
 
     defaultConfig {
         applicationId = "com.pourledger"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 12
+        versionName = "0.12"
     }
-    // A fixed key, so that a new build installs over the old one and keeps your data.
+    // The same key on every build lets an update install over the old one and keep your data.
     signingConfigs {
-        getByName("debug") { storeFile = file("debug.keystore") }
+        // Use a private debug.keystore if there is one. It is not part of the public repository.
+        getByName("debug") { if (file("debug.keystore").exists()) storeFile = file("debug.keystore") }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -32,6 +33,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.core:core-ktx:1.15.0")
@@ -39,4 +41,5 @@ dependencies {
     implementation("androidx.room:room-ktx:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

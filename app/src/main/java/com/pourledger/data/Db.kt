@@ -28,6 +28,9 @@ interface BeanDao {
     @Query("SELECT * FROM photo WHERE beanId = :beanId AND deleted = 0")
     fun photos(beanId: String): Flow<List<Photo>>
 
+    @Query("SELECT DISTINCT roaster FROM bean WHERE deleted = 0")
+    suspend fun roasters(): List<String>
+
     @Upsert suspend fun save(bean: Bean)
     @Upsert suspend fun save(bag: Bag)
     @Upsert suspend fun save(photo: Photo)

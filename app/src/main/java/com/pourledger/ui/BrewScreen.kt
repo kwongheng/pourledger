@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pourledger.data.*
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -15,7 +17,7 @@ private val levels = listOf("None", "Low", "Medium", "High")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
+fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, copyFrom: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val bags by remember { dao.bagChoices() }.collectAsState(emptyList())
     val grinders by remember { setup.grinders() }.collectAsState(emptyList())
@@ -27,6 +29,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
     var existing by remember { mutableStateOf<Brew?>(null) }
     var brewId by remember { mutableStateOf(id) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var brewedAt by remember { mutableStateOf(now()) }
 
     var bagId by remember { mutableStateOf<String?>(null) }
     var grinderId by remember { mutableStateOf<String?>(null) }
@@ -48,18 +51,26 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
     var rating by remember { mutableStateOf<Int?>(null) }
     val pours = remember { mutableStateListOf<PourDraft>() }
 
+    suspend fun applyRecipe(b: Brew) {
+        grinderId = b.grinderId; dripperId = b.dripperId; paperId = b.paperId
+        structureId = b.structureId; grind = b.grindSetting; temp = show(b.waterTempC)
+        dose = show(b.doseG); waterIn = show(b.waterInG)
+        val copy = dao.pours(b.id).map { it.step.toDraft() }
+        pours.clear()
+        pours.addAll(copy)
+    }
+
     LaunchedEffect(id) {
         val b = dao.get(id)
         if (b != null) {
             existing = b
-            bagId = b.bagId; grinderId = b.grinderId; dripperId = b.dripperId; paperId = b.paperId
-            structureId = b.structureId; grind = b.grindSetting; temp = show(b.waterTempC)
-            dose = show(b.doseG); waterIn = show(b.waterInG); out = show(b.beverageOutG)
-            time = clock(b.totalSeconds); tds = show(b.tdsPercent)
+            brewedAt = b.brewedAt
+            bagId = b.bagId; applyRecipe(b)
+            out = show(b.beverageOutG); time = clock(b.totalSeconds); tds = show(b.tdsPercent)
             acidity = b.acidity; sweetness = b.sweetness; bitterness = b.bitterness
             aroma = b.aroma; notes = b.notes; rating = b.rating
-            pours.clear()
-            pours.addAll(dao.pours(id).map { it.step.toDraft() })
+        } else if (copyFrom != null) {
+            dao.get(copyFrom)?.let { source -> bagId = source.bagId; applyRecipe(source) }
         }
         loaded = true
     }
@@ -86,7 +97,7 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
 
     fun save() {
         val brew = (existing ?: Brew(id = brewId, bagId = bagId!!, doseG = doseG!!)).copy(
-            bagId = bagId!!, grinderId = grinderId, grindSetting = grind, dripperId = dripperId,
+            brewedAt = brewedAt, bagId = bagId!!, grinderId = grinderId, grindSetting = grind, dripperId = dripperId,
             paperId = paperId, structureId = structureId, waterTempC = number(temp), doseG = doseG!!,
             waterInG = number(waterIn) ?: pourTotal.takeIf { it > 0 }, beverageOutG = outG,
             totalSeconds = seconds(time), tdsPercent = tdsValue, acidity = acidity, sweetness = sweetness,
@@ -106,8 +117,27 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
     ) { padding ->
         Column(
             Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (existing == null) {
+                FilledTonalButton(
+                    onClick = {
+                        scope.launch {
+                            dao.latest()?.let { source ->
+                                if (bagId == null) bagId = source.bagId
+                                applyRecipe(source)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Use my last recipe") }
+            }
+            Section("Beans and gear") {
+            val brewed = Instant.ofEpochMilli(brewedAt).atZone(ZoneId.systemDefault())
+            DateField("Brew date", brewed.toLocalDate(), { picked ->
+                // Keeps the time of day, so brews on one day stay in order.
+                if (picked != null) brewedAt = brewed.with(picked).toInstant().toEpochMilli()
+            })
             Picker(
                 "Beans", bagId,
                 bags.filter { !it.gone || it.bagId == bagId }
@@ -122,7 +152,8 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
             NumberInput("Bean dose (g)", dose, { dose = it })
             NumberInput("Water temperature (°C)", temp, { temp = it })
 
-            HorizontalDivider()
+            }
+            Section("Pour recipe") {
             Picker(
                 "Pour structure", structureId,
                 structures.filter { !it.deleted || it.id == structureId }.map { it.id to it.name },
@@ -137,14 +168,16 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
             )
             PourEditor(pours, hasSwitch)
 
-            HorizontalDivider()
+            }
+            Section("Results") {
             NumberInput("Total water in (g), blank = ${show(pourTotal)}", waterIn, { waterIn = it })
             NumberInput("Water out (g)", out, { out = it })
             TextInput("Total brew time (m:ss)", time, { time = it })
             NumberInput("TDS (%)", tds, { tds = it })
             Text("Extraction yield: $yieldText", style = MaterialTheme.typography.titleMedium)
 
-            HorizontalDivider()
+            }
+            Section("Taste") {
             Text("Acidity")
             Choices(levels, acidity) { acidity = it }
             Text("Sweetness")
@@ -153,15 +186,17 @@ fun BrewScreen(dao: BrewDao, setup: SetupDao, id: String, onBack: () -> Unit) {
             TextInput("Aroma", aroma, { aroma = it })
             TextInput("My tasting notes", notes, { notes = it }, lines = 4)
             Picker("Rating", rating?.toString(), (1..10).map { "$it" to "$it" }, { rating = it?.toInt() })
+            }
 
             if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
-            Button(enabled = problem == null, onClick = ::save) { Text("Save brew") }
+            Button(enabled = problem == null, onClick = ::save, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Save brew") }
 
             if (existing != null) {
                 // Starts a new brew with the same recipe and blank results.
                 OutlinedButton(onClick = {
                     existing = null
                     brewId = newId()
+                    brewedAt = now()
                     out = ""; time = ""; tds = ""; acidity = null; sweetness = null
                     bitterness = ""; aroma = ""; notes = ""; rating = null
                 }) { Text("Brew this recipe again") }

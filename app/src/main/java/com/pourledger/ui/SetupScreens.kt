@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pourledger.data.*
 import kotlinx.coroutines.launch
@@ -30,9 +32,38 @@ private fun NameList(title: String, items: List<Pair<String, String>>, onAdd: (S
     HorizontalDivider()
 }
 
+/** Read from the installed app, so it always matches the build on the phone. */
+@Composable
+private fun AppVersion() {
+    val context = LocalContext.current
+    val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
+    Text(
+        "PourLedger version ${info.versionName}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SetupScreen(dao: SetupDao, onStructure: (String) -> Unit) {
+fun SetupScreen() {
+    Scaffold(topBar = { TopAppBar(title = { Text("Setup") }) }) { padding ->
+        Column(
+            Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SyncSection()
+            AiSection()
+            AppVersion()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GearScreen(dao: SetupDao, onStructure: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val grinders by remember { dao.grinders() }.collectAsState(emptyList())
     val drippers by remember { dao.drippers() }.collectAsState(emptyList())
@@ -40,7 +71,7 @@ fun SetupScreen(dao: SetupDao, onStructure: (String) -> Unit) {
     val structures by remember { dao.structures() }.collectAsState(emptyList())
     var newHasSwitch by remember { mutableStateOf(false) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Setup") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Gear and recipes") }) }) { padding ->
         Column(
             Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

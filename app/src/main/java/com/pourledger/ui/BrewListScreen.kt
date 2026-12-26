@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.pourledger.data.BrewDao
 import java.text.DateFormat
@@ -34,7 +35,11 @@ fun BrewListScreen(dao: BrewDao, onOpen: (String) -> Unit, onAdd: () -> Unit) {
                     ListItem(
                         headlineContent = { Text(row.beanName) },
                         supportingContent = { Text(details.joinToString(" · ")) },
-                        modifier = Modifier.clickable { onOpen(brew.id) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { onOpen(brew.id) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        tonalElevation = 1.dp,
                     )
                 }
             }
